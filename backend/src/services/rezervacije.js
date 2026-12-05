@@ -234,6 +234,25 @@ export async function zavrniRezervacijo(id, tehnik, { razlogZavrnitve, komentarT
   return predstaviRezervacijo(rezervacija);
 }
 
+// Preklic lastne oddane rezervacije (US-13). Lastništvo se preveri pred statusom, da tuja
+// rezervacija vedno vrne 403 in odgovor ne razkrije njenega statusa. Prehod ODDANA → PREKLICANA
+// in zaklep proti hkratni odobritvi uredi spremeniStatus (sicer 409). PREKLICANA ni med
+// statusi, ki zasedajo termin (termini.js), zato so kosi takoj spet prosti.
+export async function prekliciRezervacijo(id, uporabnik) {
+  const obstojeca = await prisma.rezervacija.findUnique({
+    where: { id },
+    select: { uporabnikId: true },
+  });
+  if (!obstojeca) {
+    throw new ApiError(404, 'Rezervacija ne obstaja.');
+  }
+  if (obstojeca.uporabnikId !== uporabnik.id) {
+    throw new ApiError(403, 'Preklicati lahko le svojo rezervacijo.');
+  }
+  const rezervacija = await spremeniStatus(id, 'PREKLICANA', {}, { include: vkljuciKose });
+  return predstaviRezervacijo(rezervacija);
+}
+
 // Ali `kosi` ([{ id, stanje }]) vsebujejo natanko kose iz postavk rezervacije – vsakega enkrat.
 function preveriStanjaKosov(postavke, kosi) {
   const vRezervaciji = new Set(postavke.map((p) => p.kosOpremeId));
