@@ -78,10 +78,86 @@ describe('Moje izposoje (US-10)', () => {
     odpri([r(4, 'VRNJENA', '2026-10-01', '2026-10-03')]);
     expect(await screen.findByText('Nimate trenutnih izposoj')).toBeTruthy();
   });
+});
 
-  it('gumba Prekliči ni (US-13 ni v MVP)', async () => {
-    odpri();
+// Preklic oddane rezervacije (US-13, docs/specs/001-preklic-rezervacije/spec.md, V1–V5).
+describe('Moje izposoje – preklic (US-13)', () => {
+  const PREKLIC = 'Prekliči rezervacijo 20. 11. – 22. 11. 2026';
+
+  const odpriSPreklicem = (
+    preklic = ({ parametri }) => [200, { id: Number(parametri.id), status: 'PREKLICANA' }],
+  ) =>
+    izrisi('/moje-izposoje', {
+      vloga: 'STUDENT',
+      api: {
+        'GET /api/rezervacije/moje': () => [200, REZERVACIJE.map((x) => ({ ...x }))],
+        'PATCH /api/rezervacije/:id/preklic': preklic,
+      },
+    });
+
+  const klicaniPreklici = (fetch) =>
+    fetch.mock.calls.filter(
+      ([url, moznosti]) => url.endsWith('/preklic') && moznosti?.method === 'PATCH',
+    );
+
+  it('gumb Prekliči je le pri oddani rezervaciji', async () => {
+    const uporabnik = userEvent.setup();
+    odpriSPreklicem();
     await screen.findAllByRole('article');
-    expect(screen.queryByRole('button', { name: /Prekliči/ })).toBeNull();
+
+    const gumbi = screen.getAllByRole('button', { name: /^Prekliči/ });
+    expect(gumbi.map((g) => g.getAttribute('aria-label'))).toEqual([PREKLIC]);
+
+    await uporabnik.click(screen.getByRole('tab', { name: /Pretekle/ }));
+    expect(screen.queryByRole('button', { name: /^Prekliči/ })).toBeNull();
+  });
+
+  it('Nazaj zapre potrditveno okno brez klica API', async () => {
+    const uporabnik = userEvent.setup();
+    const { fetch } = odpriSPreklicem();
+    await uporabnik.click(await screen.findByRole('button', { name: PREKLIC }));
+
+    const okno = screen.getByRole('dialog', { name: 'Ali res želite preklicati rezervacijo?' });
+    expect(within(okno).getByRole('button', { name: 'Prekliči rezervacijo' })).toBeTruthy();
+    await uporabnik.click(within(okno).getByRole('button', { name: 'Nazaj' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(klicaniPreklici(fetch)).toHaveLength(0);
+    expect(screen.getByRole('tab', { name: 'Trenutne (3)' })).toBeTruthy();
+  });
+
+  it('po potrditvi se rezervacija premakne med Pretekle z značko Preklicana in obvestilom', async () => {
+    const uporabnik = userEvent.setup();
+    const { fetch } = odpriSPreklicem();
+    await uporabnik.click(await screen.findByRole('button', { name: PREKLIC }));
+    const okno = screen.getByRole('dialog', { name: 'Ali res želite preklicati rezervacijo?' });
+    await uporabnik.click(within(okno).getByRole('button', { name: 'Prekliči rezervacijo' }));
+
+    expect(await screen.findByRole('tab', { name: 'Trenutne (2)' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(klicaniPreklici(fetch).map(([url]) => url)).toEqual(['/api/rezervacije/1/preklic']);
+    expect(screen.getByRole('status').textContent).toContain('Rezervacija je preklicana');
+
+    await uporabnik.click(screen.getByRole('tab', { name: 'Pretekle (3)' }));
+    const preklicana = kartice().find((k) => k.textContent.includes('Preklicana'));
+    expect(within(preklicana).getByText('20. 11. – 22. 11. 2026')).toBeTruthy();
+    expect(within(preklicana).queryByRole('button', { name: /^Prekliči/ })).toBeNull();
+  });
+
+  it('ob napaki API okno ostane odprto s sporočilom, rezervacija ostane med Trenutnimi', async () => {
+    const uporabnik = userEvent.setup();
+    odpriSPreklicem(() => [
+      409,
+      { sporocilo: 'Rezervacije s statusom »Odobrena« ni mogoče spremeniti v »Preklicana«.' },
+    ]);
+    await uporabnik.click(await screen.findByRole('button', { name: PREKLIC }));
+    const okno = screen.getByRole('dialog', { name: 'Ali res želite preklicati rezervacijo?' });
+    await uporabnik.click(within(okno).getByRole('button', { name: 'Prekliči rezervacijo' }));
+
+    expect((await within(okno).findByRole('alert')).textContent).toContain(
+      'ni mogoče spremeniti v »Preklicana«',
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Trenutne (3)' })).toBeTruthy();
   });
 });
