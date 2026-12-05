@@ -43,6 +43,8 @@ Sprememba je končana šele, ko so v **obeh** mapah, ki jih je sprememba zadela,
 `npm run lint`, `npm run format:check` in `npm test`. To so iste preverbe kot v CI
 (`.github/workflows/ci-cd.yml`), ki ščiti vejo `main`. Če preverba pade, popravi kodo –
 testov ali pravil linterja ne prilagajaj zato, da bi prešli. Uporabniku poročaj dejanski izid.
+Obliko popravljaj le v datotekah, ki si jih spremenil (`npx prettier --write <datoteke>`):
+`npm run format` na Windows prepiše konce vrstic v vseh datotekah, tudi zaščitenih.
 
 ## Struktura
 

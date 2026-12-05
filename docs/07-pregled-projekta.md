@@ -25,7 +25,7 @@ Funkcionalnosti zunaj MVP (F8–F13) so implementirane le delno ali niso:
 | # | Funkcionalnost | Stanje |
 |---|---|---|
 | F8 | Dolgoročna izposoja za profesorje | ⚠️ le backend (pravilo in preverjanje), v obrazcu ni možnosti |
-| F9 | Preklic rezervacije | ❌ ni končne točke ne gumba (prehod `ODDANA → PREKLICANA` je le v modelu stanj) |
+| F9 | Preklic rezervacije | ✅ `PATCH /api/rezervacije/:id/preklic`, gumb *Prekliči* na *MojeIzposoje* (US-13, `docs/specs/001-preklic-rezervacije/`) |
 | F10 | Iskanje in filtriranje opreme | ❌ katalog je le razvrščen po kategorijah |
 | F11 | Zapis in razreševanje poškodb | ⚠️ zapis o poškodbi ob vračilu obstaja, razreševanja ni |
 | F12 | Zgodovina kosa opreme | ❌ |
