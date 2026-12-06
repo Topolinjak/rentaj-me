@@ -33,5 +33,7 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Lokalne nastavitve Claude Code (lahko vsebujejo žetone)
+.claude/settings.local.json
 # Generiran Prisma odjemalec
 backend/src/generated/
